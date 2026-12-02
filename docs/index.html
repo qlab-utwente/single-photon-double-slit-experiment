@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dubbelspleet met enkele fotonen</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='1' width='2' height='14' fill='%23257de0'/%3E%3Crect x='7' y='1' width='2' height='14' fill='%23257de0'/%3E%3Crect x='12' y='1' width='2' height='14' fill='%23257de0'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Dubbelspleet met enkele fotonen</h1>
+    <div class="devices">
+      <span id="arduino-status" class="device">Arduino: niet verbonden</span>
+      <button id="connect-arduino" type="button">Verbind Arduino</button>
+      <span id="spcm-status" class="device">SPCM: niet verbonden</span>
+      <button id="connect-spcm" type="button">Verbind SPCM</button>
+    </div>
+  </header>
+
+  <p id="unsupported" class="banner" hidden>
+    Deze browser kan niet met de opstelling praten. Gebruik Chrome of Edge op een computer
+    (WebUSB en Web Serial zijn nodig). Safari en Firefox werken niet.
+  </p>
+  <p class="banner demo-only">Demo-modus: er is geen opstelling verbonden, de meetdata zijn gesimuleerd.</p>
+
+  <main>
+    <section class="controls" aria-label="Bediening">
+      <button id="start" type="button" class="primary">Start meting</button>
+      <label class="field">Wacht [ms]
+        <input id="wait" type="number" min="80" max="10000" step="10" value="100">
+      </label>
+      <div class="group" role="group" aria-label="Detector verplaatsen">
+        <button id="home" type="button">Home</button>
+        <button id="left" type="button">Links</button>
+        <button id="mid" type="button">Midden</button>
+        <button id="right" type="button">Rechts</button>
+      </div>
+      <button id="laser" type="button" aria-pressed="false">Laser aan</button>
+      <progress id="progress" max="300" value="0" hidden></progress>
+    </section>
+
+    <p id="message" role="status" aria-live="polite"></p>
+
+    <section class="chart-area">
+      <div class="chart-wrap">
+        <canvas id="chart" role="img" aria-label="Aantal fotonen per bin"></canvas>
+        <div id="tooltip" class="tooltip" hidden></div>
+      </div>
+      <aside class="side">
+        <h2>Plots</h2>
+        <p class="hint">● = volgende meting komt hier (overschrijft). Vinkje = zichtbaar.</p>
+        <ul id="legend" class="legend"></ul>
+        <div class="stack">
+          <label class="check"><input id="autoscale" type="checkbox" checked> Auto Scale</label>
+          <button id="rescale" type="button">Schaal nu aanpassen</button>
+          <button id="remove-hidden" type="button">Verwijder onzichtbare plots</button>
+          <button id="export" type="button">Exporteer CSV</button>
+          <button id="toggle-table" type="button" aria-expanded="false" aria-controls="table-wrap">Toon tabel</button>
+        </div>
+      </aside>
+    </section>
+
+    <div id="table-wrap" class="table-wrap" hidden>
+      <table id="table"></table>
+    </div>
+  </main>
+
+  <footer>
+    <p>Scan: 300 bins van 50 µm (15 mm). Na elke meting gaat de detector terug naar de beginpositie.
+      Meet nooit zonder de ND-filters: dat beschadigt de detector.
+      <a href="?demo">Demo zonder opstelling</a></p>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
