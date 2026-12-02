@@ -7,6 +7,7 @@
   --text-secondary: #666666;
   --grid: #ececec;
   --axis: #9c9c9c;
+  --hover: rgb(0 0 0 / 0.05);
   --accent: #257de0;
   --danger: #c62828;
   --series-1: #257de0;
@@ -25,6 +26,7 @@
     --text-secondary: #9c9c9c;
     --grid: #2a2a2a;
     --axis: #5c5c5c;
+    --hover: rgb(255 255 255 / 0.06);
     --accent: #338ced;
     --danger: #ef6b6b;
     --series-1: #338ced;
@@ -89,7 +91,7 @@ progress { width: 180px; accent-color: var(--accent); }
 .chart-area { display: grid; grid-template-columns: 1fr 280px; gap: 16px; }
 @media (max-width: 860px) { .chart-area { grid-template-columns: 1fr; } }
 .chart-wrap {
-  position: relative; background: var(--surface-1);
+  position: relative; align-self: start; background: var(--surface-1);
   border: 1px solid var(--border); border-radius: 8px; padding: 8px;
 }
 #chart { display: block; width: 100%; height: min(62vh, 560px); min-height: 320px; cursor: crosshair; }
@@ -139,3 +141,12 @@ th { position: sticky; top: 0; background: var(--surface-1); color: var(--text-s
 body.demo .demo-only { display: block; }
 footer { padding-top: 16px; padding-bottom: 24px; font-size: 13px; color: var(--text-secondary); }
 footer a { color: var(--accent); }
+
+.calib { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.calib-result { margin: 0; font-size: 13px; }
+.calib-result:empty { display: none; }
+.calib-result[data-kind="error"] { color: var(--danger); }
+.calib details { font-size: 13px; }
+.calib summary { cursor: pointer; color: var(--text-secondary); }
+.calib .manual { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.calib .manual input { width: 80px; }

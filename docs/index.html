@@ -18,10 +18,7 @@
     </div>
   </header>
 
-  <p id="unsupported" class="banner" hidden>
-    Deze browser kan niet met de opstelling praten. Gebruik Chrome of Edge op een computer
-    (WebUSB en Web Serial zijn nodig). Safari en Firefox werken niet.
-  </p>
+  <p id="unsupported" class="banner" hidden></p>
   <p class="banner demo-only">Demo-modus: er is geen opstelling verbonden, de meetdata zijn gesimuleerd.</p>
 
   <main>
@@ -58,6 +55,25 @@
           <button id="export" type="button">Exporteer CSV</button>
           <button id="toggle-table" type="button" aria-expanded="false" aria-controls="table-wrap">Toon tabel</button>
         </div>
+        <section class="calib" aria-labelledby="calib-title">
+          <h2 id="calib-title">Kalibratie midden</h2>
+          <p class="hint">Meet een volledig patroon (dubbele of enkele spleet, lensdop eraf), kies die plot met ● en zoek het midden.
+            De Arduino bewaart het midden in zijn EEPROM; elke scan ligt daarna symmetrisch rond bin 150.</p>
+          <p id="calib-info" class="hint"></p>
+          <button id="calib-find" type="button">Zoek midden in gekozen plot</button>
+          <p id="calib-result" class="calib-result" role="status" aria-live="polite"></p>
+          <button id="calib-save" type="button" class="primary" hidden>Opslaan in Arduino</button>
+          <details>
+            <summary>Midden handmatig instellen</summary>
+            <div class="manual">
+              <label class="field">Midden [stappen]
+                <input id="offset-input" type="number" min="1000" max="9000" step="1">
+              </label>
+              <button id="offset-save" type="button">Opslaan</button>
+            </div>
+            <p class="hint">1 stap = 10 µm vanaf de eindschakelaar. Vroegere waarden per kast: wit 4860, groen 5025, blauw 5000, geel 5200.</p>
+          </details>
+        </section>
       </aside>
     </section>
 
@@ -67,7 +83,8 @@
   </main>
 
   <footer>
-    <p>Scan: 300 bins van 50 µm (15 mm). Na elke meting gaat de detector terug naar de beginpositie.
+    <p>Scan: 300 bins van 50 µm (15 mm). Het pijltje boven de grafiek toont waar de detector staat (Arduino-firmware 2.2).
+      Na elke meting gaat de detector terug naar de beginpositie.
       Meet nooit zonder de ND-filters: dat beschadigt de detector.
       <a href="?demo">Demo zonder opstelling</a></p>
   </footer>
