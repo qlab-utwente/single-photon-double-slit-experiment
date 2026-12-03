@@ -224,3 +224,68 @@ export class SimFirmware {
 
   close() { this.onData = null; }
 }
+
+/**
+ * A fake serial port with an Optiboot bootloader behind it, for testing the
+ * firmware upload in the demo. Same interface as a Web Serial SerialPort.
+ */
+export class SimOptibootPort {
+  constructor() {
+    this.flash = new Uint8Array(32768).fill(0xff);
+    this.readable = null;
+    this.writable = null;
+    this.inBoot = false;
+    this.addr = 0;
+    this.rx = [];
+  }
+  getInfo() { return { usbVendorId: 0x2341, usbProductId: 0x0043 }; }
+  async open({ baudRate }) {
+    this.baud = baudRate;
+    this.readable = new ReadableStream({ start: (c) => { this.out = c; } });
+    this.writable = new WritableStream({ write: (chunk) => this.#input(chunk) });
+  }
+  async setSignals({ dataTerminalReady }) {
+    if (dataTerminalReady) { this.inBoot = true; this.rx = []; this.lastCmd = Date.now(); }
+  }
+  async close() { try { this.out.close(); } catch {} this.readable = null; this.writable = null; }
+  #reply(bytes) { setTimeout(() => this.out.enqueue(Uint8Array.from(bytes)), 1); }
+  #input(chunk) {
+    // Optiboot runs the sketch after ~1 s without a command (its watchdog).
+    if (this.inBoot && Date.now() - this.lastCmd > 1000) this.inBoot = false;
+    if (!this.inBoot || this.baud !== 115200) return; // the sketch ignores this garbage
+    this.rx.push(...chunk);
+    for (;;) {
+      const end = this.rx.indexOf(0x20, this.#minLen());
+      if (end < 0) return;
+      const cmd = this.rx.splice(0, end + 1);
+      this.#handle(cmd);
+    }
+  }
+  #minLen() {
+    const c = this.rx[0];
+    if (c === 0x64) return 4 + ((this.rx[1] << 8) | this.rx[2]); // page data may contain 0x20
+    if (c === 0x55) return 3;
+    if (c === 0x74) return 4;
+    return 1;
+  }
+  #handle(cmd) {
+    const OK = [0x14, 0x10];
+    this.lastCmd = Date.now(); // each command restarts the bootloader's watchdog
+    switch (cmd[0]) {
+      case 0x30: case 0x50: return this.#reply(OK);
+      case 0x51: this.#reply(OK); this.inBoot = false; return;
+      case 0x75: return this.#reply([0x14, 0x1e, 0x95, 0x0f, 0x10]);
+      case 0x55: this.addr = (cmd[1] | (cmd[2] << 8)) * 2; return this.#reply(OK);
+      case 0x64: {
+        const n = (cmd[1] << 8) | cmd[2];
+        this.flash.set(cmd.slice(4, 4 + n), this.addr);
+        return this.#reply(OK);
+      }
+      case 0x74: {
+        const n = (cmd[1] << 8) | cmd[2];
+        return this.#reply([0x14, ...this.flash.slice(this.addr, this.addr + n), 0x10]);
+      }
+      default: return this.#reply([0x15]); // NOSYNC
+    }
+  }
+}

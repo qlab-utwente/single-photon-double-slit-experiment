@@ -1,0 +1,8 @@
+{
+  "version": "2.2",
+  "board": "Arduino Uno (ATmega328P, Optiboot 115200 baud)",
+  "file": "SPMC_stepper_control_v2.2.hex",
+  "source": "arduino/SPMC_stepper_control_v2.2",
+  "built": "2026-12-03",
+  "commit": "697b08a"
+}

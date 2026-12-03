@@ -21,7 +21,12 @@
   <p id="unsupported" class="banner" hidden></p>
   <p class="banner demo-only">Demo-modus: er is geen opstelling verbonden, de meetdata zijn gesimuleerd.</p>
 
-  <main>
+  <nav class="tabs" role="tablist" aria-label="Weergave">
+    <button id="tab-btn-meten" role="tab" aria-selected="true" aria-controls="tab-meten" type="button">Meten</button>
+    <button id="tab-btn-techniek" role="tab" aria-selected="false" aria-controls="tab-techniek" type="button" tabindex="-1">Techniek</button>
+  </nav>
+
+  <main id="tab-meten" role="tabpanel" aria-labelledby="tab-btn-meten">
     <section class="controls" aria-label="Bediening">
       <button id="start" type="button" class="primary">Start meting</button>
       <label class="field">Wacht [ms]
@@ -46,12 +51,12 @@
       </div>
       <aside class="side">
         <h2>Plots</h2>
-        <p class="hint">● = volgende meting komt hier (overschrijft). Vinkje = zichtbaar.</p>
+        <p class="hint">● = volgende meting komt hier (overschrijft). Vinkje = zichtbaar; met de knop hieronder wis je de aangevinkte plots.</p>
         <ul id="legend" class="legend"></ul>
         <div class="stack">
           <label class="check"><input id="autoscale" type="checkbox" checked> Auto Scale</label>
           <button id="rescale" type="button">Schaal nu aanpassen</button>
-          <button id="remove-hidden" type="button">Verwijder onzichtbare plots</button>
+          <button id="clear-checked" type="button">Wis aangevinkte plots</button>
           <button id="export" type="button">Exporteer CSV</button>
           <button id="toggle-table" type="button" aria-expanded="false" aria-controls="table-wrap">Toon tabel</button>
         </div>
@@ -82,6 +87,39 @@
     </div>
   </main>
 
+  <main id="tab-techniek" role="tabpanel" aria-labelledby="tab-btn-techniek" hidden>
+    <section class="card">
+      <h2>Apparaten</h2>
+      <dl class="facts">
+        <dt>Arduino</dt><dd id="tech-arduino">niet verbonden</dd>
+        <dt>Firmware op de Arduino</dt><dd id="tech-fw-device">—</dd>
+        <dt>Opgeslagen midden</dt><dd id="tech-offset">—</dd>
+        <dt>Detectorpositie</dt><dd id="tech-pos">—</dd>
+        <dt>SPCM</dt><dd id="tech-spcm">niet verbonden</dd>
+      </dl>
+    </section>
+
+    <section class="card">
+      <h2>Arduino-firmware uploaden</h2>
+      <p>De web-app bevat firmware <b id="tech-fw-bundled">…</b>. Uploaden werkt voor een Arduino Uno via de USB-kabel;
+        er is geen Arduino IDE nodig. Het opgeslagen midden (EEPROM) blijft bewaard.</p>
+      <ul class="hint-list">
+        <li>Sluit andere programma's die de Arduino gebruiken (Arduino IDE, LabVIEW, een tweede tabblad).</li>
+        <li>Koppel de Arduino niet los tijdens het uploaden. Mislukt het toch, dan blijft de bootloader werken: upload gewoon opnieuw.</li>
+        <li>Na het uploaden start de Arduino opnieuw en gaat de detector naar de beginpositie.</li>
+      </ul>
+      <div class="row">
+        <button id="fw-upload" type="button" class="primary">Upload firmware</button>
+        <label class="file-button">
+          <input id="fw-file" type="file" accept=".hex,.ihx,text/plain">
+          <span>Eigen .hex-bestand uploaden…</span>
+        </label>
+      </div>
+      <progress id="fw-progress" max="1" value="0" hidden></progress>
+      <pre id="fw-log" class="log" aria-live="polite" hidden></pre>
+    </section>
+  </main>
+
   <footer>
     <p>Scan: 300 bins van 50 µm (15 mm). Het pijltje boven de grafiek toont waar de detector staat (Arduino-firmware 2.2).
       Na elke meting gaat de detector terug naar de beginpositie.
@@ -89,6 +127,24 @@
       <a href="?demo">Demo zonder opstelling</a></p>
   </footer>
 
+  <p id="load-error" class="banner load-error" hidden>
+    De pagina is niet goed geladen, waarschijnlijk door een oude versie in de browsercache.
+    Herlaad met <b>Cmd+Shift+R</b> (Mac) of <b>Ctrl+F5</b> (Windows).
+  </p>
+  <script>
+    // If the app does not start (e.g. a cached old script that no longer fits the
+    // new ones), every button is dead. Say so instead of failing silently.
+    (function () {
+      var show = function () {
+        if (window.appStarted) return;
+        var el = document.getElementById('load-error');
+        el.hidden = false;
+        document.body.prepend(el);
+      };
+      window.addEventListener('error', function () { setTimeout(show, 0); });
+      setTimeout(show, 4000);
+    })();
+  </script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

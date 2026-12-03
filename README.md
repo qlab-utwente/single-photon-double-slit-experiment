@@ -9,7 +9,7 @@ In [`docs/`](docs/) staat een web-app die de Arduino (Web Serial) en de Thorlabs
 
 - Werkt volledig in **Chrome of Edge** op Windows, macOS, Linux en ChromeOS. Firefox heeft wel Web Serial (Arduino: bewegen, laser) maar geen WebUSB, dus de SPCM werkt daar niet. Safari ondersteunt geen van beide.
 - Publiceren: *Settings → Pages → Deploy from a branch → `master`, map `/docs`*.
-- Lokaal draaien: `python3 -m http.server -d docs 8000` en open <http://localhost:8000>.
+- Lokaal draaien: `python3 serve.py` en open <http://localhost:8000>. (Gebruik niet `python3 -m http.server`: dan bewaart de browser oude scriptbestanden.)
 - Proberen zonder opstelling: voeg `?demo` toe aan de URL (gesimuleerde metingen).
 - Windows: als de SPCM al een NI-VISA/Thorlabs-driver heeft, kan de browser het apparaat niet openen. Wijs dan met [Zadig](https://zadig.akeo.ie/) de WinUSB-driver toe aan de SPCM.
 

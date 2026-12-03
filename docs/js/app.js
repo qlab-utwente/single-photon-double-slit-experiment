@@ -1,6 +1,7 @@
-import { UsbTmc, TimeoutError } from './usbtmc.js';
-import { Arduino, MOTION } from './arduino.js';
-import { SimSpcm, SimFirmware } from './sim.js';
+import { UsbTmc, TimeoutError, THORLABS_VID } from './usbtmc.js';
+import { Arduino, MOTION, VIDS } from './arduino.js';
+import { SimSpcm, SimFirmware, SimOptibootPort } from './sim.js';
+import { Flasher, parseHex } from './flasher.js';
 import { Plot, NBINS, MID_BIN, MM_PER_BIN, binToMm } from './plot.js';
 import { findCenter } from './calibrate.js';
 
@@ -44,6 +45,7 @@ const state = {
   selected: 0,
   calib: null, // {center, newOffset, run}
   motionMessage: false, // the message describes a move in progress
+  flashing: false, // firmware upload in progress
 };
 
 const COLORS = ['--series-1', '--series-2', '--series-3', '--series-4', '--series-5'];
@@ -122,6 +124,7 @@ function renderStatus() {
   $('connect-spcm').hidden = !!s;
   renderControls();
   renderCalibration();
+  renderTech();
 }
 
 function isMoving() {
@@ -130,7 +133,9 @@ function isMoving() {
 }
 
 function renderControls() {
-  const idle = !state.scanning && !isMoving();
+  const idle = !state.scanning && !state.flashing && !isMoving();
+  $('fw-upload').disabled = state.scanning || state.flashing || !bundled;
+  $('fw-file').disabled = state.scanning || state.flashing;
   $('start').textContent = state.scanning ? 'Stop meting' : 'Start meting';
   $('start').classList.toggle('stop', state.scanning);
   $('start').disabled = state.scanning ? false : !(idle && state.arduino && state.spcm);
@@ -212,6 +217,7 @@ function onPosition({ pos, motion, laser }) {
   if (!state.scanning) state.laser = laser;
   if (motion === MOTION.IDLE) state.busyUntil = 0;
   updateArrow();
+  renderTech();
   // Only replace messages about the move itself, not e.g. the result of a scan.
   if (wasBusy && !isMoving() && !state.scanning && state.motionMessage) {
     state.motionMessage = false;
@@ -220,9 +226,10 @@ function onPosition({ pos, motion, laser }) {
   renderControls();
 }
 
-async function connectArduino(granted = false) {
+async function connectArduino(granted = false, port = null) {
   try {
-    const a = granted ? await ARDUINO.fromGranted() : await ARDUINO.request();
+    const a = port && !DEMO ? await Arduino.open(port)
+      : granted ? await ARDUINO.fromGranted() : await ARDUINO.request();
     if (!a) return;
     state.arduino = a;
     state.laser = false;
@@ -236,6 +243,7 @@ async function connectArduino(granted = false) {
       state.fw = { ...info, homed: info.homed || state.fw?.homed };
       if (offsetChanged) updateArrow();
       renderCalibration();
+      renderTech();
     };
     renderStatus();
     setMessage('Arduino verbonden. De detector gaat naar de beginpositie (homen)…');
@@ -262,16 +270,55 @@ async function connectArduino(granted = false) {
   }
 }
 
-async function connectSpcm(granted = false) {
+async function connectSpcm(granted = false, device = null) {
   try {
-    const s = granted ? await SPCM.fromGranted() : await SPCM.request();
-    if (!s) return;
-    state.idn = await s.query('*IDN?');
+    let s;
+    if (device) {
+      // The SPCM came back (e.g. the lid was closed again). Right after power-up it
+      // may not answer yet, so retry for a few seconds.
+      for (let i = 0; ; i++) {
+        try {
+          s = DEMO ? await SPCM.request() : await UsbTmc.open(device);
+          state.idn = await s.query('*IDN?');
+          break;
+        } catch (e) {
+          await s?.close().catch(() => {});
+          s = null;
+          if (i >= 5) throw e;
+          // Gone again (lid reopened)? Then stop; the next connect event starts over.
+          if (!DEMO && !(await navigator.usb.getDevices()).includes(device)) return;
+          await sleep(1000);
+        }
+      }
+    } else {
+      s = granted ? await SPCM.fromGranted() : await SPCM.request();
+      if (!s) return;
+      state.idn = await s.query('*IDN?');
+    }
     state.spcm = s;
+    state.spcmLost = false;
     renderStatus();
+    if (device) setMessage('SPCM weer verbonden.');
   } catch (e) {
     if (e.name !== 'NotFoundError') setMessage(`SPCM verbinden mislukt: ${e.message}`, 'error');
   }
+}
+
+/** The SPCM disappeared: unplugged, or powered off because the lid was opened. */
+function spcmLost() {
+  if (!state.spcm) return;
+  state.spcm = null;
+  state.spcmLost = true;
+  if (state.scanning) state.stopRequested = true;
+  setMessage('SPCM uitgeschakeld of losgekoppeld (deksel open?). Hij verbindt vanzelf weer zodra hij terug is.', 'error');
+  renderStatus();
+}
+
+/** A previously allowed SPCM appeared again. */
+function spcmBack(device) {
+  if (state.spcm || state.spcmReconnecting) return;
+  state.spcmReconnecting = true;
+  connectSpcm(false, device).finally(() => { state.spcmReconnecting = false; state.spcmLost = false; });
 }
 
 function startTimedLock(text, ms) {
@@ -303,10 +350,11 @@ function dropArduino(text) {
 
 if (!DEMO) {
   navigator.usb?.addEventListener('disconnect', (e) => {
-    if (state.spcm && e.device === state.spcm.device) {
-      state.spcm = null; state.stopRequested = true;
-      setMessage('SPCM losgekoppeld.', 'error'); renderStatus();
-    }
+    if (state.spcm && e.device === state.spcm.device) spcmLost();
+  });
+  // Fired for devices this page may already use, e.g. when the lid is closed again.
+  navigator.usb?.addEventListener('connect', (e) => {
+    if (e.device.vendorId === THORLABS_VID) spcmBack(e.device);
   });
   navigator.serial?.addEventListener('disconnect', (e) => {
     if (state.arduino && e.target === state.arduino.port) dropArduino('Arduino losgekoppeld.');
@@ -386,12 +434,15 @@ async function scan() {
       await sleep(25);
     }
     syncPlot(); renderProgress(got);
-    if (state.stopRequested) setMessage(`Meting gestopt na ${got} van ${NBINS} bins. De detector gaat terug naar de beginpositie.`);
+    if (state.spcmLost) setMessage(`Meting afgebroken na ${got} bins: de SPCM viel weg (deksel open?). De SPCM verbindt vanzelf weer.`, 'error');
+    else if (state.stopRequested) setMessage(`Meting gestopt na ${got} van ${NBINS} bins. De detector gaat terug naar de beginpositie.`);
     else if (got < NBINS) setMessage(`Meting eindigde na ${got} van ${NBINS} bins.`, 'error');
     else setMessage(`Meting klaar: ${run.data.reduce((a, v) => a + (v ?? 0), 0)} fotonen. De detector gaat terug naar de beginpositie.`);
   } catch (e) {
     let text = e.message;
-    if (e instanceof TimeoutError) {
+    if (state.spcmLost) {
+      text = `Meting afgebroken: de SPCM viel weg (deksel open?). ${run.data.filter((v) => v != null).length} bins zijn bewaard. De SPCM verbindt vanzelf weer.`;
+    } else if (e instanceof TimeoutError) {
       text = `SPCM reageert niet (${e.message}). Verbinding wordt hersteld; start de meting opnieuw.`;
       spcm.recover?.().catch(() => {});
     }
@@ -523,8 +574,17 @@ $('wait').addEventListener('change', readWait);
 $('autoscale').addEventListener('change', (e) => { plot.autoScale = e.target.checked; plot.draw(); });
 $('rescale').addEventListener('click', () => plot.rescale());
 
-$('remove-hidden').addEventListener('click', () => {
-  runs.forEach((r, i) => { if (!r.visible) runs[i] = emptyRun(i); });
+$('clear-checked').addEventListener('click', () => {
+  const doomed = runs.filter((r) => r.visible && r.data.some((v) => v != null));
+  if (!doomed.length) {
+    setMessage('Er zijn geen aangevinkte plots met meetgegevens om te wissen.');
+    return;
+  }
+  const names = doomed.map((r) => r.name).join(', ').replace(/, ([^,]*)$/, ' en $1');
+  if (!confirm(`${names} wissen? De meetgegevens gaan verloren (exporteer ze eerst als je ze wilt bewaren).`)) return;
+  runs.forEach((r, i) => { if (doomed.includes(r)) runs[i] = emptyRun(i); });
+  clearCalibration();
+  setMessage(`${names} gewist.`);
   save(); renderLegend(); renderTable(); syncPlot();
 });
 
@@ -564,10 +624,123 @@ $('offset-save').addEventListener('click', () => {
   storeOffset(v);
 });
 
+// ---------- technical tab ----------
+
+let bundled = null; // firmware/firmware.json
+
+function renderTech() {
+  const a = state.arduino;
+  $('tech-arduino').textContent = a ? a.label : (state.flashing ? 'firmware wordt geüpload…' : 'niet verbonden');
+  $('tech-fw-device').textContent = !a ? '—'
+    : state.probing ? 'wordt herkend…'
+    : state.fw ? `${state.fw.version}${bundled && bundled.version !== state.fw.version ? ` (de app bevat ${bundled.version})` : ''}`
+    : `2.1 of ouder${bundled ? ` (de app bevat ${bundled.version}: upload hieronder)` : ''}`;
+  $('tech-offset').textContent = state.fw ? `${state.fw.offset} stappen (${(state.fw.offset * 0.01).toFixed(2).replace('.', ',')} mm vanaf de eindschakelaar)` : '—';
+  $('tech-pos').textContent = state.fw && state.pos != null
+    ? `${state.pos} stappen · ${['in rust', 'beweegt', 'homen', 'scant'][state.motion] ?? '?'} · laser ${state.laser ? 'aan' : 'uit'}`
+    : '—';
+  $('tech-spcm').textContent = state.spcm ? state.idn : 'niet verbonden';
+}
+
+async function loadBundled() {
+  try {
+    const r = await fetch('firmware/firmware.json', { cache: 'no-cache' });
+    bundled = await r.json();
+    $('tech-fw-bundled').textContent = `versie ${bundled.version} (gebouwd ${bundled.built})`;
+    $('fw-upload').textContent = `Upload firmware ${bundled.version}`;
+  } catch {
+    $('tech-fw-bundled').textContent = 'niet gevonden';
+  }
+  renderControls(); renderTech();
+}
+
+function fwLog(text) {
+  const el = $('fw-log');
+  el.hidden = false;
+  el.textContent += `${new Date().toLocaleTimeString('nl-NL')}  ${text}\n`;
+  el.scrollTop = el.scrollHeight;
+}
+
+async function uploadFirmware(getImage, what) {
+  if (state.scanning || state.flashing) return;
+  $('fw-log').textContent = '';
+  const bar = $('fw-progress');
+  state.flashing = true;
+  renderControls();
+  try {
+    const image = await getImage();
+    fwLog(`${what}: ${image.length} bytes.`);
+    let port;
+    if (DEMO) port = new SimOptibootPort();
+    else if (state.arduino) port = state.arduino.port;
+    else port = await navigator.serial.requestPort({ filters: VIDS.map((usbVendorId) => ({ usbVendorId })) });
+    if (state.arduino) {
+      // The app holds the port for normal use; hand it to the uploader.
+      const a = state.arduino;
+      state.arduino = null; state.fw = null; state.motion = null; state.pos = null; state.busyUntil = 0;
+      renderStatus(); updateArrow();
+      await a.close();
+    }
+    bar.hidden = false; bar.value = 0;
+    await new Flasher(port, {
+      log: fwLog,
+      progress: (f) => { bar.value = f; },
+    }).upload(image);
+    fwLog('Opnieuw verbinden…');
+    await connectArduino(false, port);
+    if (state.fw) fwLog(`Arduino meldt firmware ${state.fw.version}, midden ${state.fw.offset}.`);
+    else fwLog('Arduino verbonden; geen versie-informatie (firmware 2.1 of ouder).');
+  } catch (e) {
+    if (e.name === 'NotFoundError') fwLog('Geen poort gekozen.');
+    else fwLog(`Fout: ${e.message}`);
+  } finally {
+    state.flashing = false;
+    bar.hidden = true;
+    renderControls(); renderTech();
+  }
+}
+
+$('fw-upload').addEventListener('click', () => uploadFirmware(async () => {
+  const r = await fetch(`firmware/${bundled.file}`, { cache: 'no-cache' });
+  if (!r.ok) throw new Error(`firmwarebestand niet gevonden (${r.status})`);
+  return parseHex(await r.text());
+}, `Firmware ${bundled.version}`));
+
+$('fw-file').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  e.target.value = ''; // allow choosing the same file again
+  if (file) uploadFirmware(async () => parseHex(await file.text()), file.name);
+});
+
+// tabs
+const TABS = ['meten', 'techniek'];
+function showTab(name) {
+  for (const t of TABS) {
+    const on = t === name;
+    $(`tab-${t}`).hidden = !on;
+    $(`tab-btn-${t}`).setAttribute('aria-selected', on);
+    $(`tab-btn-${t}`).tabIndex = on ? 0 : -1;
+  }
+  if (name === 'meten') plot.draw();
+  history.replaceState(null, '', name === 'meten' ? location.pathname + location.search : `#${name}`);
+}
+for (const t of TABS) {
+  $(`tab-btn-${t}`).addEventListener('click', () => showTab(t));
+  $(`tab-btn-${t}`).addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const next = TABS[(TABS.indexOf(t) + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length];
+    showTab(next); $(`tab-btn-${next}`).focus();
+  });
+}
+if (location.hash === '#techniek') showTab('techniek');
+loadBundled();
+
 // ---------- start-up ----------
 
 if (DEMO) {
   document.body.classList.add('demo');
+  // For testing: demoLid(true) = lid opened (SPCM off), demoLid(false) = closed again.
+  window.demoLid = (open) => (open ? spcmLost() : spcmBack({}));
 } else {
   // Web Serial (Arduino) is in Chrome, Edge and recent Firefox; WebUSB (SPCM) only in
   // Chrome and Edge. Without WebUSB the rail and laser still work, measuring does not.
@@ -594,3 +767,5 @@ if (!DEMO) {
   if ('usb' in navigator) connectSpcm(true);
   if ('serial' in navigator) connectArduino(true);
 }
+
+window.appStarted = true;

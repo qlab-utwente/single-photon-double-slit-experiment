@@ -19,6 +19,15 @@ arduino-cli compile --fqbn arduino:avr:uno arduino/SPMC_stepper_control_v2.2
 arduino-cli upload  --fqbn arduino:avr:uno -p /dev/cu.usbmodem… arduino/SPMC_stepper_control_v2.2
 ```
 
+Of vanuit de web-app: tabblad **Techniek → Upload firmware**. De app gebruikt `docs/firmware/SPMC_stepper_control_v2.2.hex`. Bouw dat bestand opnieuw na een wijziging in de sketch:
+
+```sh
+arduino-cli compile --fqbn arduino:avr:uno --output-dir /tmp/fw arduino/SPMC_stepper_control_v2.2
+cp /tmp/fw/SPMC_stepper_control_v2.2.ino.hex docs/firmware/SPMC_stepper_control_v2.2.hex
+```
+
+Pas bij een nieuwe versie ook `docs/firmware/firmware.json` aan (versie, bestandsnaam, datum). Gebruik het `.hex`-bestand *zonder* bootloader.
+
 **Na de eerste keer flashen** gebruikt de sketch het standaardmidden 5000 (kast *blauw*), want het EEPROM is nog leeg. In v2.1 stond per kast een eigen waarde in de code: wit 4860, groen 5025, blauw 5000, geel 5200. Stel het midden daarna in via de web-app: kalibreren met een meting, of de oude waarde invullen onder *Midden handmatig instellen*.
 
 ## Commando's (9600 baud)

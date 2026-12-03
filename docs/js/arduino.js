@@ -9,7 +9,7 @@
 // O<steps>\r (store centre in EEPROM, answered with "O<offset>").
 // Opening the serial port resets the Uno, and the sketch then homes the detector.
 
-const VIDS = [0x2341, 0x2a03, 0x1a86, 0x0403, 0x10c4]; // Arduino, Arduino.org, CH340, FTDI, CP210x
+export const VIDS = [0x2341, 0x2a03, 0x1a86, 0x0403, 0x10c4]; // Arduino, Arduino.org, CH340, FTDI, CP210x
 
 export const MOTION = { IDLE: 0, MOVING: 1, HOMING: 2, SCANNING: 3 };
 
@@ -22,11 +22,11 @@ class SerialTransport {
   async open() {
     await this.port.open({ baudRate: 9600 });
     this.writer = this.port.writable.getWriter();
-    this.#readLoop();
+    this.loop = this.#readLoop();
   }
   async #readLoop() {
     const decoder = new TextDecoder();
-    while (this.port.readable) {
+    while (this.port.readable && !this.closing) {
       this.reader = this.port.readable.getReader();
       try {
         for (;;) {
@@ -50,7 +50,9 @@ class SerialTransport {
     return `USB ${hex(usbVendorId)}:${hex(usbProductId)}`;
   }
   async close() {
+    this.closing = true; // stop the read loop from taking a new reader
     try { await this.reader?.cancel(); } catch {}
+    await this.loop;
     try { this.writer.releaseLock(); } catch {}
     try { await this.port.close(); } catch {}
   }
@@ -73,16 +75,16 @@ export class Arduino {
 
   static async request() {
     const port = await navigator.serial.requestPort({ filters: VIDS.map((usbVendorId) => ({ usbVendorId })) });
-    return Arduino.#open(port);
+    return Arduino.open(port);
   }
 
   static async fromGranted() {
     const ports = await navigator.serial.getPorts();
     const port = ports.find((p) => VIDS.includes(p.getInfo().usbVendorId));
-    return port ? Arduino.#open(port) : null;
+    return port ? Arduino.open(port) : null;
   }
 
-  static async #open(port) {
+  static async open(port) {
     const t = new SerialTransport(port);
     const a = new Arduino(t);
     await t.open();
