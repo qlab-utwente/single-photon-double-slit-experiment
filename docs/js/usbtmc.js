@@ -12,6 +12,13 @@ const HEADER = 12;
 
 export class TimeoutError extends Error {}
 
+/**
+ * The browser could not open or claim the SPCM. On Windows this nearly always means
+ * the device is not bound to WinUSB (no driver, or NI-VISA's driver), or another
+ * program or tab is using it.
+ */
+export class DriverError extends Error {}
+
 function withTimeout(promise, ms, what) {
   let timer;
   return Promise.race([
@@ -48,8 +55,12 @@ export class UsbTmc {
 
   async #claim() {
     const d = this.device;
-    if (!d.opened) await d.open();
-    if (d.configuration === null) await d.selectConfiguration(1);
+    try {
+      if (!d.opened) await d.open();
+      if (d.configuration === null) await d.selectConfiguration(1);
+    } catch (e) {
+      throw new DriverError(`openen van de SPCM mislukt (${e.message})`, { cause: e });
+    }
     const iface = d.configuration.interfaces.find((i) =>
       i.alternates.some((a) => a.interfaceClass === 0xfe && a.interfaceSubclass === 0x03),
     );
@@ -59,7 +70,11 @@ export class UsbTmc {
     const bulk = alt.endpoints.filter((e) => e.type === 'bulk');
     this.epOut = bulk.find((e) => e.direction === 'out').endpointNumber;
     this.epIn = bulk.find((e) => e.direction === 'in').endpointNumber;
-    await d.claimInterface(this.ifaceNum);
+    try {
+      await d.claimInterface(this.ifaceNum);
+    } catch (e) {
+      throw new DriverError(`de SPCM is bezet of heeft een andere driver (${e.message})`, { cause: e });
+    }
     await this.#clear().catch(() => {});
   }
 

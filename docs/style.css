@@ -137,6 +137,17 @@ th { position: sticky; top: 0; background: var(--surface-1); color: var(--text-s
   max-width: 1240px; margin: 0 auto 12px; padding: 10px 14px; border-radius: 8px;
   background: var(--surface-1); border: 1px solid var(--danger); color: var(--text-primary);
 }
+.driver-help { position: relative; border-color: var(--accent); font-size: 14px; }
+.driver-help h2 { font-size: 16px; margin: 0 28px 8px 0; }
+.driver-help p, .driver-help ol { margin: 0 0 8px; }
+.driver-help ol { padding-left: 22px; }
+.driver-help li { margin-bottom: 3px; }
+.driver-help a { color: var(--accent); }
+.driver-help .note { color: var(--text-secondary); margin: 0; }
+.driver-help .close {
+  position: absolute; top: 6px; right: 8px; border: none; background: none;
+  font-size: 20px; line-height: 1; padding: 4px 8px; color: var(--text-secondary);
+}
 .demo-only { display: none; border-color: var(--accent); }
 body.demo .demo-only { display: block; }
 footer { padding-top: 16px; padding-bottom: 24px; font-size: 13px; color: var(--text-secondary); }

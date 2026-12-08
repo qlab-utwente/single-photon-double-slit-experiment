@@ -1,4 +1,4 @@
-import { UsbTmc, TimeoutError, THORLABS_VID } from './usbtmc.js';
+import { UsbTmc, TimeoutError, DriverError, THORLABS_VID } from './usbtmc.js';
 import { Arduino, MOTION, VIDS } from './arduino.js';
 import { SimSpcm, SimFirmware, SimOptibootPort } from './sim.js';
 import { Flasher, parseHex } from './flasher.js';
@@ -8,6 +8,9 @@ import { findCenter } from './calibrate.js';
 const params = new URLSearchParams(location.search);
 const DEMO = params.has('demo');
 const SPCM = DEMO ? SimSpcm : UsbTmc;
+// Chrome on Windows can only open USB devices bound to WinUSB. ?demo=nowinusb acts as Windows.
+const WINDOWS = params.get('demo') === 'nowinusb'
+  || /^Win/.test(navigator.userAgentData?.platform ?? navigator.platform ?? '');
 const ARDUINO = DEMO
   ? {
       request: () => Arduino.withTransport(new SimFirmware({ version: params.get('demo') === 'v21' ? '2.1' : '2.2' })),
@@ -109,6 +112,21 @@ function setMessage(text, kind = 'info') {
   const el = $('message');
   el.textContent = text;
   el.dataset.kind = kind;
+}
+
+const DRIVER_INTRO = {
+  error: 'De browser kan de SPCM niet openen. Op Windows betekent dat bijna altijd dat de WinUSB-driver ontbreekt, '
+    + 'of dat een ander programma de SPCM gebruikt (Thorlabs-software, LabVIEW, een tweede tabblad met deze pagina). '
+    + 'Sluit eerst die programma\'s en klik opnieuw op Verbind SPCM. Lukt het dan nog niet, installeer de driver.',
+  notlisted: 'Stond de SPCM niet in de lijst? Controleer dat hij aan staat (deksel dicht) en met USB is aangesloten. '
+    + 'Staat hij er dan nog niet bij, of lukt verbinden niet, dan ontbreekt waarschijnlijk de WinUSB-driver.',
+  manual: 'Op Windows heeft de SPCM eenmalig de WinUSB-driver nodig voordat de browser hem kan gebruiken.',
+};
+
+function showDriverHelp(reason) {
+  $('driver-help-intro').textContent = DRIVER_INTRO[reason];
+  $('driver-help').hidden = false;
+  $('driver-help').scrollIntoView({ block: 'nearest' });
 }
 
 function renderStatus() {
@@ -298,9 +316,19 @@ async function connectSpcm(granted = false, device = null) {
     state.spcm = s;
     state.spcmLost = false;
     renderStatus();
+    $('driver-help').hidden = true;
     if (device) setMessage('SPCM weer verbonden.');
+    else if ($('message').textContent.startsWith('SPCM verbinden mislukt')) setMessage('SPCM verbonden.');
   } catch (e) {
-    if (e.name !== 'NotFoundError') setMessage(`SPCM verbinden mislukt: ${e.message}`, 'error');
+    if (e instanceof DriverError && WINDOWS) {
+      setMessage('SPCM verbinden mislukt: waarschijnlijk ontbreekt de WinUSB-driver. Zie de uitleg bovenaan.', 'error');
+      showDriverHelp('error');
+    } else if (e.name === 'NotFoundError') {
+      // The chooser was closed without a choice (or no SPCM was listed).
+      if (WINDOWS && !granted && !device) showDriverHelp('notlisted');
+    } else {
+      setMessage(`SPCM verbinden mislukt: ${e.message}`, 'error');
+    }
   }
 }
 
@@ -523,6 +551,8 @@ async function storeOffset(steps) {
 
 $('connect-arduino').addEventListener('click', () => connectArduino());
 $('connect-spcm').addEventListener('click', () => connectSpcm());
+$('driver-help-close').addEventListener('click', () => { $('driver-help').hidden = true; });
+$('driver-help-open').addEventListener('click', () => showDriverHelp('manual'));
 
 $('start').addEventListener('click', () => {
   if (state.scanning) {

@@ -3,6 +3,8 @@
 // class; SimSpcm answers like the SPCM. The pattern's true centre is deliberately
 // 0.85 mm off the stored centre, so the calibration has something to find.
 
+import { DriverError } from './usbtmc.js';
+
 const TRUE_CENTER = 5085; // steps from the limit switch
 const STEP_M = 10e-6; // 10 µm per step
 const SPEEDUP = 4; // demo moves faster than the real rail
@@ -32,8 +34,17 @@ function intensity(step) {
 // Shared between the two simulated devices, as the trigger cable is in reality.
 const bus = { fifo: [], status: 0, npoi: 300 };
 
+// ?demo=nowinusb: the first connect fails as on Windows without WinUSB.
+let failNextOpen = new URLSearchParams(location.search).get('demo') === 'nowinusb';
+
 export class SimSpcm {
-  static async request() { return new SimSpcm(); }
+  static async request() {
+    if (failNextOpen) {
+      failNextOpen = false;
+      throw new DriverError('openen van de SPCM mislukt (Access denied.)');
+    }
+    return new SimSpcm();
+  }
   static async fromGranted() { return null; }
   async query(cmd) {
     await new Promise((r) => setTimeout(r, 3));

@@ -11,7 +11,7 @@ In [`docs/`](docs/) staat een web-app die de Arduino (Web Serial) en de Thorlabs
 - Publiceren: *Settings → Pages → Deploy from a branch → `master`, map `/docs`*.
 - Lokaal draaien: `python3 serve.py` en open <http://localhost:8000>. (Gebruik niet `python3 -m http.server`: dan bewaart de browser oude scriptbestanden.)
 - Proberen zonder opstelling: voeg `?demo` toe aan de URL (gesimuleerde metingen).
-- Windows: als de SPCM al een NI-VISA/Thorlabs-driver heeft, kan de browser het apparaat niet openen. Wijs dan met [Zadig](https://zadig.akeo.ie/) de WinUSB-driver toe aan de SPCM.
+- Windows: de browser kan de SPCM alleen openen als de WinUSB-driver eraan gekoppeld is (eenmalig, met [Zadig](https://zadig.akeo.ie/), vraagt beheerdersrechten). Lukt het openen niet, dan toont de app zelf de uitleg; ook te vinden onder *Techniek → SPCM op Windows*. Proberen: `?demo=nowinusb`.
 
 Extra ten opzichte van LabVIEW: export naar CSV, een tabelweergave, en plots blijven bewaard na herladen.
 Met Arduino-firmware 2.2 (zie [`arduino/`](arduino/)) toont de grafiek ook waar de detector staat, en kan het midden van het interferentiepatroon worden gekalibreerd en in de Arduino worden opgeslagen.

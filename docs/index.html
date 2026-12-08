@@ -19,6 +19,23 @@
   </header>
 
   <p id="unsupported" class="banner" hidden></p>
+  <section id="driver-help" class="banner driver-help" aria-labelledby="driver-help-title" hidden>
+    <button id="driver-help-close" type="button" class="close" aria-label="Uitleg sluiten">×</button>
+    <h2 id="driver-help-title">SPCM op Windows: WinUSB-driver installeren</h2>
+    <p id="driver-help-intro"></p>
+    <p>Installeren is eenmalig per computer en vraagt <b>beheerdersrechten</b>.
+      Heb je die niet, stuur deze uitleg dan naar je IT-afdeling.</p>
+    <ol>
+      <li>Zet de SPCM aan (deksel dicht) en sluit hem met USB aan. Sluit de Thorlabs-software en het LabVIEW-programma.</li>
+      <li>Download Zadig van <a href="https://zadig.akeo.ie/" target="_blank" rel="noopener">zadig.akeo.ie</a> en start het. Windows vraagt om toestemming als beheerder.</li>
+      <li>Kies in het menu <b>Options → List All Devices</b>.</li>
+      <li>Kies de SPCM in de lijst. Controleer dat bij <b>USB ID</b> <code>1313</code> <code>8098</code> staat.</li>
+      <li>Kies als driver <b>WinUSB</b> en klik op <b>Install Driver</b> (of <b>Replace Driver</b>). Dit kan een paar minuten duren.</li>
+      <li>Koppel de USB-kabel van de SPCM los en weer aan, herlaad deze pagina en klik op <b>Verbind SPCM</b>.</li>
+    </ol>
+    <p class="note">Daarna kunnen de Thorlabs-software en het LabVIEW-programma de SPCM op deze computer niet meer gebruiken.
+      Terugzetten kan in Apparaatbeheer: SPCM → <i>Stuurprogramma bijwerken</i> → de vorige driver kiezen.</p>
+  </section>
   <p class="banner demo-only">Demo-modus: er is geen opstelling verbonden, de meetdata zijn gesimuleerd.</p>
 
   <nav class="tabs" role="tablist" aria-label="Weergave">
@@ -97,6 +114,13 @@
         <dt>Detectorpositie</dt><dd id="tech-pos">—</dd>
         <dt>SPCM</dt><dd id="tech-spcm">niet verbonden</dd>
       </dl>
+    </section>
+
+    <section class="card">
+      <h2>SPCM op Windows</h2>
+      <p>Op Windows kan de browser de SPCM alleen gebruiken als de WinUSB-driver eraan gekoppeld is.
+        Kan de app de SPCM niet openen, dan verschijnt de uitleg vanzelf.</p>
+      <button id="driver-help-open" type="button">Uitleg WinUSB-driver</button>
     </section>
 
     <section class="card">
