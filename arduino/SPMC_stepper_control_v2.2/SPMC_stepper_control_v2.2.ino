@@ -35,11 +35,14 @@
     O<n>\r  set the centre to n steps and store it in EEPROM (only when idle,
             1000..9000)            -> O<offSet>\r\n (the old value if refused)
   x, i, p and o are also answered while homing, moving or scanning.
+  Test build (2.2-gatetest), for checking whether the SPCM counts without its USB connection:
+    T       hold the SCANNING/GATE line HIGH for 10 s (only when idle; the laser stays as it is)
+                                   -> T1\r\n at the start, T0\r\n at the end. s ends it early.
 */
 #include <EEPROM.h>
 #include "AccelStepper.h"
 
-#define FW_VERSION "2.2"
+#define FW_VERSION "2.2-gatetest"
 
 // interface:
 #define DIR_PIN 6
@@ -237,6 +240,8 @@ void loop() {
       Serial.print('O');
       Serial.println(offSet);
       return;  // positions are recomputed from the new offSet next time round
+    } else if (c == 'T' && runMode == 0) {
+      gateTest(10000);
     }
   }
 
@@ -318,6 +323,23 @@ void loop() {
     laserOut(LaserPower);
     digitalWrite(scanningPin, LOW);
   }
+}
+
+// Test: gate HIGH for ms milliseconds. In External Gating mode the SPCM counts
+// (and the speaker clicks) only while the gate is HIGH.
+void gateTest(unsigned long ms) {
+  Serial.println("T1");
+  digitalWrite(scanningPin, HIGH);
+  unsigned long start = millis();
+  while (millis() - start < ms) {
+    if (Serial.available() > 0) {
+      char c = Serial.read();
+      if (c == 's') break;
+      handleQuery(c);
+    }
+  }
+  digitalWrite(scanningPin, LOW);
+  Serial.println("T0");
 }
 
 void gotoPos(int laserOn, long pos, int state) {
